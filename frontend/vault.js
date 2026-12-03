@@ -40,7 +40,13 @@ import {
       hasPendingOffline: false,
       busy: false,
       status: '',
-      statusKind: 'info'
+      statusKind: 'info',
+      balanceUSD: localStorage.getItem('travelapp.balance.usd') || '0',
+      montoInicial: localStorage.getItem('travelapp.monto.inicial') || '0',
+      montoInicialMoneda: localStorage.getItem('travelapp.monto.inicial.moneda') || 'USD',
+      expandedGastoId: null,
+      filterCategoria: '',
+      filterMoneda: ''
     };
   }
 
@@ -201,19 +207,112 @@ import {
     }
   }
 
+  const EXCHANGE_RATES = {
+    USD: 1,
+    EUR: 1.08,
+    ARS: 0.0095
+  };
+
+  function toUSD(amount, currency = 'USD') {
+    const rate = EXCHANGE_RATES[currency] || 1;
+    return (amount / rate);
+  }
+
+  function calculateTotalSpent() {
+    if (viewState.tab !== 'Gastos') return 0;
+    return viewState.records.Gastos
+      .filter(r => r.estado === 'activo')
+      .reduce((sum, record) => {
+        const amount = Number(record.importe_minor_units || 0) / 100;
+        const currency = record.moneda || 'USD';
+        return sum + toUSD(amount, currency);
+      }, 0);
+  }
+
+  function calculateRemainingBalance() {
+    const initialAmount = parseFloat(viewState.montoInicial) || 0;
+    const initialUSD = toUSD(initialAmount, viewState.montoInicialMoneda);
+    const spent = calculateTotalSpent();
+    return initialUSD - spent;
+  }
+
   function renderListRows(tab) {
     const records = viewState.records[tab].filter(record => record.estado !== 'archivado' && record.estado !== 'anulado');
+    
+    if (tab === 'Gastos') {
+      let filtered = records;
+      if (viewState.filterCategoria) {
+        filtered = filtered.filter(r => r.categoria === viewState.filterCategoria);
+      }
+      if (viewState.filterMoneda) {
+        filtered = filtered.filter(r => r.moneda === viewState.filterMoneda);
+      }
+      
+      if (!filtered.length) {
+        return '<p class="py-8 text-center text-sm text-slate-400">Todavía no hay elementos que coincidan con los filtros.</p>';
+      }
+
+      const categories = [...new Set(records.map(r => r.categoria).filter(Boolean))].sort();
+      const currencies = [...new Set(records.map(r => r.moneda))].sort();
+      
+      let html = `
+        <div class="mb-4 space-y-2 pb-4 border-b border-slate-700">
+          <div class="flex gap-2 flex-wrap">
+            <select id="filter-categoria" class="text-xs rounded-lg border border-slate-600 bg-slate-900 px-2 py-1 text-white">
+              <option value="">Todas las categorías</option>
+              ${categories.map(cat => `<option value="${escapeHtml(cat)}" ${viewState.filterCategoria === cat ? 'selected' : ''}>${escapeHtml(cat)}</option>`).join('')}
+            </select>
+            <select id="filter-moneda" class="text-xs rounded-lg border border-slate-600 bg-slate-900 px-2 py-1 text-white">
+              <option value="">Todas las monedas</option>
+              ${currencies.map(curr => `<option value="${escapeHtml(curr)}" ${viewState.filterMoneda === curr ? 'selected' : ''}>${escapeHtml(curr)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      `;
+
+      html += filtered.map(record => {
+        const isExpanded = viewState.expandedGastoId === record.id;
+        const participantes = JSON.parse(record.participantes || '[]');
+        return `
+          <li class="border-b border-slate-700/70 py-3 last:border-0">
+            <div class="flex items-start gap-3 cursor-pointer hover:bg-slate-700/30 p-2 rounded" data-gasto-id="${escapeHtml(record.id)}">
+              <div class="min-w-0 flex-1">
+                <p class="break-words text-sm font-medium text-slate-100">${escapeHtml(record.descripcion || 'Sin descripción')}</p>
+                <p class="mt-1 break-words text-xs text-slate-400">
+                  ${formatExpense(record)} · ${escapeHtml(record.categoria || 'Sin categoría')} · ${escapeHtml(record.fecha || '')}
+                </p>
+              </div>
+              <div class="text-right">
+                <p class="text-sm font-semibold text-emerald-400">${formatExpense(record)}</p>
+                <p class="text-xs text-slate-500">${escapeHtml(record.pagado_por || 'Sin pagador')}</p>
+              </div>
+            </div>
+            ${isExpanded ? `
+              <div class="ml-3 mt-3 space-y-2 border-l-2 border-blue-500 pl-3 text-xs text-slate-300">
+                <p><strong>Pagó:</strong> ${escapeHtml(record.pagado_por || 'N/A')}</p>
+                <p><strong>Fecha:</strong> ${escapeHtml(record.fecha || 'N/A')}</p>
+                <p><strong>Moneda:</strong> ${escapeHtml(record.moneda || 'N/A')}</p>
+                <p><strong>Categoría:</strong> ${escapeHtml(record.categoria || 'Sin categoría')}</p>
+                <p><strong>Participantes:</strong> ${participantes.length ? participantes.map(p => escapeHtml(p)).join(', ') : 'N/A'}</p>
+                <button type="button" data-action="archive" data-id="${escapeHtml(record.id)}" class="mt-2 rounded-md bg-red-600/20 px-2 py-1 text-xs text-red-300 hover:bg-red-600/40">Anular</button>
+              </div>
+            ` : ''}
+          </li>
+        `;
+      }).join('');
+
+      return html;
+    }
+
     if (!records.length) {
       return '<p class="py-8 text-center text-sm text-slate-400">Todavía no hay elementos en este listado.</p>';
     }
 
     return records.map(record => {
       const done = tab === 'Valija' ? record.estado === 'listo' : tab === 'Compras' ? record.estado === 'comprado' : false;
-      const title = tab === 'Gastos' ? record.descripcion : record.nombre;
-      const meta = tab === 'Gastos'
-        ? `${formatExpense(record)} · ${escapeHtml(record.pagado_por || 'Sin pagador')} · ${escapeHtml(record.fecha || '')}`
-        : `${escapeHtml(record.cantidad || '1')} ${escapeHtml(record.nota || '')} ${record.asignado_a ? `· ${escapeHtml(record.asignado_a)}` : ''}`;
-      const checkControl = tab === 'Gastos' ? '' : `
+      const title = record.nombre;
+      const meta = `${escapeHtml(record.cantidad || '1')} ${escapeHtml(record.nota || '')} ${record.asignado_a ? `· ${escapeHtml(record.asignado_a)}` : ''}`;
+      const checkControl = `
         <input type="checkbox" data-action="toggle" data-id="${escapeHtml(record.id)}" ${done ? 'checked' : ''} class="mt-1 h-4 w-4 accent-emerald-500" aria-label="Marcar como ${tab === 'Valija' ? 'listo' : 'comprado'}">`;
       return `
         <li class="flex items-start gap-3 border-b border-slate-700/70 py-3 last:border-0">
@@ -247,9 +346,9 @@ import {
         <form id="vault-add-form" class="grid grid-cols-2 gap-2">
           <label class="col-span-2 text-xs text-slate-300">Descripción<input name="descripcion" required maxlength="120" class="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"></label>
           <label class="text-xs text-slate-300">Importe<input name="importe" required inputmode="decimal" type="number" min="0.01" step="0.01" class="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"></label>
-          <label class="text-xs text-slate-300">Moneda<input name="moneda" required value="EUR" maxlength="3" class="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm uppercase text-white"></label>
+          <label class="text-xs text-slate-300">Moneda<select name="moneda" required class="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm uppercase text-white"><option value="EUR">EUR</option><option value="ARS">ARS</option><option value="USD">USD</option></select></label>
           <label class="text-xs text-slate-300">Fecha<input name="fecha" type="date" value="${new Date().toISOString().slice(0, 10)}" class="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"></label>
-          <label class="text-xs text-slate-300">Categoría<input name="categoria" maxlength="40" placeholder="Transporte, comida…" class="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"></label>
+          <label class="text-xs text-slate-300">Categoría<select name="categoria" class="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"><option value="">Selecciona una categoría</option><option value="Transporte">Transporte</option><option value="Teléfono">Teléfono</option><option value="Comida">Comida</option><option value="Ropa">Ropa</option><option value="Cultura">Cultura</option><option value="Tecnología">Tecnología</option><option value="Extra">Extra</option></select></label>
           <label class="col-span-2 text-xs text-slate-300">Pagó<input name="pagado_por" required value="${escapeHtml(viewState.actor)}" maxlength="60" class="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"></label>
           <label class="col-span-2 text-xs text-slate-300">Participantes (separados por coma)<input name="participantes" placeholder="Los tres" class="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"></label>
           <button class="col-span-2 rounded-lg bg-slate-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-600" type="submit">Agregar a la lista</button>
@@ -265,6 +364,68 @@ import {
         <label class="col-span-2 text-xs text-slate-300">Nota<input name="nota" maxlength="200" placeholder="Opcional" class="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"></label>
         <button class="col-span-2 rounded-lg bg-slate-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-600" type="submit">Agregar a la lista</button>
       </form>
+    `;
+  }
+
+  function renderBalanceSection() {
+    if (viewState.tab !== 'Gastos') return '';
+    
+    const totalSpent = calculateTotalSpent();
+    const remaining = calculateRemainingBalance();
+    const initialUSD = toUSD(parseFloat(viewState.montoInicial) || 0, viewState.montoInicialMoneda);
+    
+    const statusColor = remaining < 0 
+      ? 'border-red-700 bg-red-900/40' 
+      : remaining < 100 
+        ? 'border-amber-700 bg-amber-900/40'
+        : 'border-emerald-700 bg-emerald-900/40';
+    
+    const textColor = remaining < 0
+      ? 'text-red-200'
+      : remaining < 100
+        ? 'text-amber-200'
+        : 'text-emerald-200';
+
+    return `
+      <section class="rounded-lg border border-blue-700 bg-blue-900/40 p-4 space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <label class="text-xs text-blue-200">
+            Monto inicial
+            <div class="mt-1 flex gap-1">
+              <input id="monto-inicial" type="number" inputmode="decimal" min="0" step="0.01" value="${escapeHtml(viewState.montoInicial)}" placeholder="0.00" class="flex-1 rounded-lg border border-blue-600 bg-blue-950 px-2 py-1 text-sm text-white">
+              <select id="monto-inicial-moneda" class="rounded-lg border border-blue-600 bg-blue-950 px-2 py-1 text-sm text-white">
+                <option value="USD" ${viewState.montoInicialMoneda === 'USD' ? 'selected' : ''}>USD</option>
+                <option value="EUR" ${viewState.montoInicialMoneda === 'EUR' ? 'selected' : ''}>EUR</option>
+                <option value="ARS" ${viewState.montoInicialMoneda === 'ARS' ? 'selected' : ''}>ARS</option>
+              </select>
+            </div>
+          </label>
+          <div class="text-xs text-blue-200">
+            <p class="mb-1">En USD</p>
+            <p class="text-sm font-semibold text-blue-100">$${initialUSD.toFixed(2)} USD</p>
+          </div>
+        </div>
+
+        <div class="border-t border-blue-600 pt-3">
+          <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="text-blue-300">
+              <p>Total gastado</p>
+              <p class="text-sm font-semibold text-red-300">-$${totalSpent.toFixed(2)} USD</p>
+            </div>
+            <div class="text-blue-300">
+              <p>Tasas aprox.: EUR 1.08 | ARS 0.0095</p>
+              <p class="text-xs text-blue-400 mt-1">Última actualización</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-lg border ${statusColor} p-3">
+          <p class="text-xs ${textColor} mb-1">Balance restante</p>
+          <p class="text-2xl font-bold ${textColor}">$${remaining.toFixed(2)} USD</p>
+        </div>
+
+        <button id="save-monto-inicial" type="button" class="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500">Actualizar monto inicial</button>
+      </section>
     `;
   }
 
@@ -301,6 +462,7 @@ import {
 
         ${active ? `
           <section class="space-y-4">
+            ${renderBalanceSection()}
             <div class="rounded-lg border border-slate-700 bg-slate-800/60 p-4">
               <h3 class="mb-3 text-sm font-semibold text-white">Agregar a ${viewState.tab}</h3>
               ${renderForm(viewState.tab)}
@@ -345,6 +507,21 @@ import {
     });
     viewState.container.querySelector('#vault-retry')?.addEventListener('click', () => saveAll());
     viewState.container.querySelector('#vault-save')?.addEventListener('click', () => saveAll());
+
+    viewState.container.querySelector('#save-balance')?.addEventListener('click', () => {
+      const balanceInput = viewState.container.querySelector('#balance-usd');
+      if (!balanceInput) return;
+      const balance = parseFloat(balanceInput.value) || 0;
+      if (balance < 0) {
+        setStatus('El balance no puede ser negativo.', 'error');
+        draw();
+        return;
+      }
+      viewState.balanceUSD = String(balance);
+      localStorage.setItem('travelapp.balance.usd', viewState.balanceUSD);
+      setStatus(`Balance actualizado a $${balance.toFixed(2)} USD.`, 'success');
+      draw();
+    });
 
     viewState.container.querySelector('#vault-add-form')?.addEventListener('submit', event => {
       event.preventDefault();
@@ -412,6 +589,24 @@ import {
 
     viewState.container.querySelectorAll('[data-conflict]').forEach(button => {
       button.addEventListener('click', () => resolveConflict(Number(button.dataset.index), button.dataset.conflict));
+    });
+
+    viewState.container.querySelector('#filter-categoria')?.addEventListener('change', event => {
+      viewState.filterCategoria = event.currentTarget.value;
+      draw();
+    });
+
+    viewState.container.querySelector('#filter-moneda')?.addEventListener('change', event => {
+      viewState.filterMoneda = event.currentTarget.value;
+      draw();
+    });
+
+    viewState.container.querySelectorAll('[data-gasto-id]').forEach(element => {
+      element.addEventListener('click', () => {
+        const gastoId = element.dataset.gastoId;
+        viewState.expandedGastoId = viewState.expandedGastoId === gastoId ? null : gastoId;
+        draw();
+      });
     });
   }
 
