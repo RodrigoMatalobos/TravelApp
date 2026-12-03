@@ -471,10 +471,6 @@ import {
           <p class="mt-1 text-sm text-slate-400">Listas compartidas en Firestore para las cuentas habilitadas.</p>
         </section>
 
-        <label class="block text-xs text-slate-300">Tu nombre para identificar cambios
-          <input id="vault-actor" value="${escapeHtml(viewState.actor)}" maxlength="60" placeholder="Tu nombre" class="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2.5 text-sm text-white">
-        </label>
-
         <div class="flex flex-wrap gap-2">
           ${active ? '<button id="vault-refresh" type="button" class="rounded-lg border border-slate-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/10">Actualizar</button>' : ''}
           ${active && viewState.hasPendingOffline ? '<button id="vault-retry" type="button" class="rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-400">Reintentar envío</button>' : ''}
@@ -516,12 +512,6 @@ import {
   }
 
   function bindControls() {
-    const actorInput = viewState.container.querySelector('#vault-actor');
-    actorInput?.addEventListener('change', () => {
-      viewState.actor = actorInput.value.trim();
-      localStorage.setItem(ACTOR_KEY, viewState.actor);
-    });
-
     viewState.container.querySelector('#vault-refresh')?.addEventListener('click', async () => {
       if (viewState.dirty && !window.confirm('Actualizar reemplaza los cambios locales no guardados. ¿Continuar?')) return;
       clearPendingVaultChanges(viewState.tab);
