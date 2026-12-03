@@ -437,8 +437,7 @@ import {
               <p class="text-sm font-semibold text-red-300">-$${totalSpent.toFixed(2)} USD</p>
             </div>
             <div>
-              <p class="text-blue-300">Tasas: EUR 1.08 | ARS 0.0095</p>
-              <p class="text-xs text-blue-400 mt-1">Aproximadas</p>
+              <p class="text-xs text-blue-300">1 EUR = 1.08 USD</p>
             </div>
           </div>
         </div>
