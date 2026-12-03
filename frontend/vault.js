@@ -46,7 +46,9 @@ import {
       montoInicialMoneda: localStorage.getItem('travelapp.monto.inicial.moneda') || 'USD',
       expandedGastoId: null,
       filterCategoria: '',
-      filterMoneda: ''
+      filterMoneda: '',
+      editingGastoId: null,
+      editingRecord: null
     };
   }
 
@@ -294,7 +296,10 @@ import {
                 <p><strong>Moneda:</strong> ${escapeHtml(record.moneda || 'N/A')}</p>
                 <p><strong>Categoría:</strong> ${escapeHtml(record.categoria || 'Sin categoría')}</p>
                 <p><strong>Participantes:</strong> ${participantes.length ? participantes.map(p => escapeHtml(p)).join(', ') : 'N/A'}</p>
-                <button type="button" data-action="archive" data-id="${escapeHtml(record.id)}" class="mt-2 rounded-md bg-red-600/20 px-2 py-1 text-xs text-red-300 hover:bg-red-600/40">Anular</button>
+                <div class="mt-3 flex gap-2">
+                  <button type="button" data-action="edit" data-id="${escapeHtml(record.id)}" class="rounded-md bg-blue-600/20 px-2 py-1 text-xs text-blue-300 hover:bg-blue-600/40">Editar</button>
+                  <button type="button" data-action="archive" data-id="${escapeHtml(record.id)}" class="rounded-md bg-red-600/20 px-2 py-1 text-xs text-red-300 hover:bg-red-600/40">Anular</button>
+                </div>
               </div>
             ` : ''}
           </li>
@@ -364,6 +369,29 @@ import {
         <label class="col-span-2 text-xs text-slate-300">Nota<input name="nota" maxlength="200" placeholder="Opcional" class="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"></label>
         <button class="col-span-2 rounded-lg bg-slate-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-600" type="submit">Agregar a la lista</button>
       </form>
+    `;
+  }
+
+  function renderEditForm() {
+    if (!viewState.editingRecord) return '';
+    const record = viewState.editingRecord;
+    const participantes = JSON.parse(record.participantes || '[]').join(', ');
+
+    return `
+      <div class="rounded-lg border border-purple-700 bg-purple-900/40 p-4 mb-4">
+        <h3 class="mb-3 text-sm font-semibold text-white">Editar gasto</h3>
+        <form id="vault-edit-form" class="grid grid-cols-2 gap-2">
+          <label class="col-span-2 text-xs text-slate-300">Descripción<input name="descripcion" required maxlength="120" value="${escapeHtml(record.descripcion || '')}" class="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"></label>
+          <label class="text-xs text-slate-300">Importe<input name="importe" required inputmode="decimal" type="number" min="0.01" step="0.01" value="${(Number(record.importe_minor_units || 0) / 100).toFixed(2)}" class="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"></label>
+          <label class="text-xs text-slate-300">Moneda<select name="moneda" required class="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm uppercase text-white"><option value="EUR" ${record.moneda === 'EUR' ? 'selected' : ''}>EUR</option><option value="ARS" ${record.moneda === 'ARS' ? 'selected' : ''}>ARS</option><option value="USD" ${record.moneda === 'USD' ? 'selected' : ''}>USD</option></select></label>
+          <label class="text-xs text-slate-300">Fecha<input name="fecha" type="date" value="${escapeHtml(record.fecha || '')}" class="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"></label>
+          <label class="text-xs text-slate-300">Categoría<select name="categoria" class="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"><option value="">Selecciona una categoría</option><option value="Transporte" ${record.categoria === 'Transporte' ? 'selected' : ''}>Transporte</option><option value="Teléfono" ${record.categoria === 'Teléfono' ? 'selected' : ''}>Teléfono</option><option value="Comida" ${record.categoria === 'Comida' ? 'selected' : ''}>Comida</option><option value="Ropa" ${record.categoria === 'Ropa' ? 'selected' : ''}>Ropa</option><option value="Cultura" ${record.categoria === 'Cultura' ? 'selected' : ''}>Cultura</option><option value="Tecnología" ${record.categoria === 'Tecnología' ? 'selected' : ''}>Tecnología</option><option value="Extra" ${record.categoria === 'Extra' ? 'selected' : ''}>Extra</option></select></label>
+          <label class="col-span-2 text-xs text-slate-300">Pagó<input name="pagado_por" required value="${escapeHtml(record.pagado_por || '')}" maxlength="60" class="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"></label>
+          <label class="col-span-2 text-xs text-slate-300">Participantes (separados por coma)<input name="participantes" value="${escapeHtml(participantes)}" class="mt-1 w-full rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-sm text-white"></label>
+          <button class="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500" type="submit">Guardar cambios</button>
+          <button id="cancel-edit" class="rounded-lg bg-slate-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-500" type="button">Cancelar</button>
+        </form>
+      </div>
     `;
   }
 
@@ -463,6 +491,7 @@ import {
         ${active ? `
           <section class="space-y-4">
             ${renderBalanceSection()}
+            ${renderEditForm()}
             <div class="rounded-lg border border-slate-700 bg-slate-800/60 p-4">
               <h3 class="mb-3 text-sm font-semibold text-white">Agregar a ${viewState.tab}</h3>
               ${renderForm(viewState.tab)}
@@ -607,6 +636,58 @@ import {
         viewState.expandedGastoId = viewState.expandedGastoId === gastoId ? null : gastoId;
         draw();
       });
+    });
+
+    viewState.container.querySelectorAll('[data-action="edit"]').forEach(button => {
+      button.addEventListener('click', () => {
+        const record = viewState.records[viewState.tab].find(item => item.id === button.dataset.id);
+        if (!record) return;
+        viewState.editingGastoId = record.id;
+        viewState.editingRecord = { ...record };
+        viewState.expandedGastoId = null;
+        draw();
+      });
+    });
+
+    viewState.container.querySelector('#cancel-edit')?.addEventListener('click', () => {
+      viewState.editingGastoId = null;
+      viewState.editingRecord = null;
+      draw();
+    });
+
+    viewState.container.querySelector('#vault-edit-form')?.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!viewState.editingRecord) return;
+      
+      const formData = new FormData(event.currentTarget);
+      const amount = Math.round(Number(formData.get('importe')) * 100);
+      if (!Number.isSafeInteger(amount) || amount <= 0) {
+        setStatus('Ingresá un importe mayor a cero.', 'error');
+        draw();
+        return;
+      }
+
+      const recordIndex = viewState.records[viewState.tab].findIndex(r => r.id === viewState.editingGastoId);
+      if (recordIndex === -1) return;
+
+      viewState.records[viewState.tab][recordIndex] = {
+        ...viewState.records[viewState.tab][recordIndex],
+        descripcion: String(formData.get('descripcion') || '').trim(),
+        categoria: String(formData.get('categoria') || '').trim(),
+        importe_minor_units: String(amount),
+        moneda: String(formData.get('moneda') || 'EUR').trim().toUpperCase(),
+        pagado_por: String(formData.get('pagado_por') || viewState.actor).trim(),
+        participantes: JSON.stringify(String(formData.get('participantes') || '').split(',').map(name => name.trim()).filter(Boolean)),
+        fecha: String(formData.get('fecha') || ''),
+        updated_at: new Date().toISOString(),
+        updated_by: viewState.actor
+      };
+
+      viewState.dirty = true;
+      viewState.editingGastoId = null;
+      viewState.editingRecord = null;
+      setStatus('Elemento modificado. Tocá "Guardar cambios" para publicar los cambios en Firebase.', 'success');
+      draw();
     });
   }
 
