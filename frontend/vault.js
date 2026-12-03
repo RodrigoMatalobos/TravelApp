@@ -415,44 +415,38 @@ import {
         : 'text-emerald-200';
 
     return `
-      <section class="rounded-lg border border-blue-700 bg-blue-900/40 p-4 space-y-3">
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs text-blue-200 mb-1">Monto inicial</label>
-            <div class="flex gap-1">
-              <input id="monto-inicial" type="number" inputmode="decimal" min="0" step="0.01" value="${escapeHtml(viewState.montoInicial)}" placeholder="0.00" class="flex-1 rounded-lg border border-blue-600 bg-blue-950 px-2 py-1 text-sm text-white">
-              <select id="monto-inicial-moneda" class="rounded-lg border border-blue-600 bg-blue-950 px-2 py-1 text-sm text-white">
-                <option value="USD" ${viewState.montoInicialMoneda === 'USD' ? 'selected' : ''}>USD</option>
-                <option value="EUR" ${viewState.montoInicialMoneda === 'EUR' ? 'selected' : ''}>EUR</option>
-                <option value="ARS" ${viewState.montoInicialMoneda === 'ARS' ? 'selected' : ''}>ARS</option>
-              </select>
-            </div>
+      <section class="rounded-lg border border-blue-700 bg-blue-900/40 p-4 space-y-4">
+        <div>
+          <label class="block text-xs text-blue-200 mb-2">Monto inicial</label>
+          <div class="flex gap-2">
+            <input id="monto-inicial" type="number" inputmode="decimal" min="0" step="0.01" value="${escapeHtml(viewState.montoInicial)}" placeholder="0.00" class="flex-1 rounded-lg border border-blue-600 bg-blue-950 px-3 py-2 text-sm text-white">
+            <select id="monto-inicial-moneda" class="rounded-lg border border-blue-600 bg-blue-950 px-3 py-2 text-sm text-white">
+              <option value="USD" ${viewState.montoInicialMoneda === 'USD' ? 'selected' : ''}>USD</option>
+              <option value="EUR" ${viewState.montoInicialMoneda === 'EUR' ? 'selected' : ''}>EUR</option>
+              <option value="ARS" ${viewState.montoInicialMoneda === 'ARS' ? 'selected' : ''}>ARS</option>
+            </select>
+            <button id="save-monto-inicial" type="button" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 whitespace-nowrap">Guardar</button>
           </div>
-          <div>
-            <label class="block text-xs text-blue-200 mb-1">En USD</label>
-            <p class="text-sm font-semibold text-blue-100">$${initialUSD.toFixed(2)} USD</p>
-          </div>
+          <p class="mt-2 text-xs text-blue-300">En USD: <strong class="text-blue-100">$${initialUSD.toFixed(2)}</strong></p>
         </div>
 
-        <div class="border-t border-blue-600 pt-3">
-          <div class="grid grid-cols-2 gap-3 text-xs">
-            <div class="text-blue-300">
-              <p>Total gastado</p>
+        <div class="border-t border-blue-600 pt-4">
+          <div class="grid grid-cols-2 gap-4 text-xs">
+            <div>
+              <p class="text-blue-300">Total gastado</p>
               <p class="text-sm font-semibold text-red-300">-$${totalSpent.toFixed(2)} USD</p>
             </div>
-            <div class="text-blue-300">
-              <p>Tasas aprox.: EUR 1.08 | ARS 0.0095</p>
-              <p class="text-xs text-blue-400 mt-1">Última actualización</p>
+            <div>
+              <p class="text-blue-300">Tasas: EUR 1.08 | ARS 0.0095</p>
+              <p class="text-xs text-blue-400 mt-1">Aproximadas</p>
             </div>
           </div>
         </div>
 
-        <div class="rounded-lg border ${statusColor} p-3">
+        <div class="rounded-lg border ${statusColor} p-4">
           <p class="text-xs ${textColor} mb-1">Balance restante</p>
           <p class="text-2xl font-bold ${textColor}">$${remaining.toFixed(2)} USD</p>
         </div>
-
-        <button id="save-monto-inicial" type="button" class="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500">Actualizar monto inicial</button>
       </section>
     `;
   }
