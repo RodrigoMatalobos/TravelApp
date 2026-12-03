@@ -571,8 +571,7 @@ import {
       localStorage.setItem('travelapp.monto.inicial', viewState.montoInicial);
       localStorage.setItem('travelapp.monto.inicial.moneda', viewState.montoInicialMoneda);
       
-      viewState.dirty = true;
-      setStatus(`Monto inicial actualizado a ${monto} ${moneda}. Tocá "Guardar cambios" para publicar en Firebase.`, 'success');
+      setStatus(`Monto inicial actualizado a $${monto} ${moneda}.`, 'success');
       draw();
     });
 
