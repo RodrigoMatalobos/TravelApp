@@ -417,9 +417,9 @@ import {
     return `
       <section class="rounded-lg border border-blue-700 bg-blue-900/40 p-4 space-y-3">
         <div class="grid grid-cols-2 gap-3">
-          <label class="text-xs text-blue-200">
-            Monto inicial
-            <div class="mt-1 flex gap-1">
+          <div>
+            <label class="block text-xs text-blue-200 mb-1">Monto inicial</label>
+            <div class="flex gap-1">
               <input id="monto-inicial" type="number" inputmode="decimal" min="0" step="0.01" value="${escapeHtml(viewState.montoInicial)}" placeholder="0.00" class="flex-1 rounded-lg border border-blue-600 bg-blue-950 px-2 py-1 text-sm text-white">
               <select id="monto-inicial-moneda" class="rounded-lg border border-blue-600 bg-blue-950 px-2 py-1 text-sm text-white">
                 <option value="USD" ${viewState.montoInicialMoneda === 'USD' ? 'selected' : ''}>USD</option>
@@ -427,9 +427,9 @@ import {
                 <option value="ARS" ${viewState.montoInicialMoneda === 'ARS' ? 'selected' : ''}>ARS</option>
               </select>
             </div>
-          </label>
-          <div class="text-xs text-blue-200">
-            <p class="mb-1">En USD</p>
+          </div>
+          <div>
+            <label class="block text-xs text-blue-200 mb-1">En USD</label>
             <p class="text-sm font-semibold text-blue-100">$${initialUSD.toFixed(2)} USD</p>
           </div>
         </div>
@@ -549,6 +549,30 @@ import {
       viewState.balanceUSD = String(balance);
       localStorage.setItem('travelapp.balance.usd', viewState.balanceUSD);
       setStatus(`Balance actualizado a $${balance.toFixed(2)} USD.`, 'success');
+      draw();
+    });
+
+    viewState.container.querySelector('#save-monto-inicial')?.addEventListener('click', () => {
+      const montoInput = viewState.container.querySelector('#monto-inicial');
+      const monedaSelect = viewState.container.querySelector('#monto-inicial-moneda');
+      if (!montoInput || !monedaSelect) return;
+      
+      const monto = parseFloat(montoInput.value) || 0;
+      const moneda = monedaSelect.value;
+      
+      if (monto < 0) {
+        setStatus('El monto inicial no puede ser negativo.', 'error');
+        draw();
+        return;
+      }
+      
+      viewState.montoInicial = String(monto);
+      viewState.montoInicialMoneda = moneda;
+      localStorage.setItem('travelapp.monto.inicial', viewState.montoInicial);
+      localStorage.setItem('travelapp.monto.inicial.moneda', viewState.montoInicialMoneda);
+      
+      viewState.dirty = true;
+      setStatus(`Monto inicial actualizado a ${monto} ${moneda}. Tocá "Guardar cambios" para publicar en Firebase.`, 'success');
       draw();
     });
 
