@@ -425,7 +425,6 @@ import {
               <option value="EUR" ${viewState.montoInicialMoneda === 'EUR' ? 'selected' : ''}>EUR</option>
               <option value="ARS" ${viewState.montoInicialMoneda === 'ARS' ? 'selected' : ''}>ARS</option>
             </select>
-            <button id="save-monto-inicial" type="button" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500 whitespace-nowrap">Guardar</button>
           </div>
           <p class="mt-2 text-xs text-blue-300">En USD: <strong class="text-blue-100">$${initialUSD.toFixed(2)}</strong></p>
         </div>
@@ -446,6 +445,8 @@ import {
           <p class="text-xs ${textColor} mb-1">Balance restante</p>
           <p class="text-2xl font-bold ${textColor}">$${remaining.toFixed(2)} USD</p>
         </div>
+
+        <button id="save-monto-inicial" type="button" class="w-full rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500">Guardar monto inicial</button>
       </section>
     `;
   }
