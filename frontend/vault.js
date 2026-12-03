@@ -217,7 +217,7 @@ import {
 
   function toUSD(amount, currency = 'USD') {
     const rate = EXCHANGE_RATES[currency] || 1;
-    return (amount / rate);
+    return (amount * rate);
   }
 
   function calculateTotalSpent() {
